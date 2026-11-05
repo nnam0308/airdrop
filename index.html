@@ -1,970 +1,1894 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ShareDrop P2P - Material 3 Expressive</title>
-    
-    <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- PeerJS (WebRTC Signaling) -->
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
-    
-    <!-- MQTT.js (Discovery Signal) -->
-    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Airdrop Web</title>
 
-    <!-- QRCode.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Google Material Symbols Rounded (Mở rộng trục FILL từ 0 đến 1) -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  
+  <!-- Google Sans Flex -->
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,slnt,wdth,wght,GRAD,ROND@6..144,-10..0,25..151,1..1000,0..100,0..100&display=swap" rel="stylesheet">
 
-    <!-- Google Fonts & Icons -->
-    <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,1..1000&display=swap" rel="stylesheet">
-    <!-- Material Symbols Rounded -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,400,0..1,0" />
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <!-- PeerJS & MQTT (Dùng để Auto-Discovery các thiết bị xung quanh) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://unpkg.com/mqtt@5.5.0/dist/mqtt.min.js"></script>
 
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Google Sans Flex', 'sans-serif'],
-                    },
-                    colors: {
-                        md: {
-                            sys: {
-                                primary: '#146c2e', // Green 700
-                                onPrimary: '#ffffff',
-                                container: '#dcf5d6', // Green 100
-                                onContainer: '#06210b',
-                                surface: '#fdfdfd',
-                                surfaceVariant: '#e0e5d1',
-                                outline: '#74796d',
-                                error: '#ba1a1a',
-                            }
-                        }
-                    },
-                    animation: {
-                        'radar-ping': 'ping 2s cubic-bezier(0, 0, 0.2, 1) infinite',
-                        'float': 'float 6s ease-in-out infinite',
-                        'drop-in': 'dropIn 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) forwards',
-                        'fly-up': 'flyUp 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards',
-                        'pop': 'pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
-                    },
-                    keyframes: {
-                        float: {
-                            '0%, 100%': { transform: 'translateY(0)' },
-                            '50%': { transform: 'translateY(-10px)' },
-                        },
-                        dropIn: {
-                            '0%': { transform: 'translateY(-120vh) scale(0.5)', opacity: '0' },
-                            '100%': { transform: 'translateY(0) scale(1)', opacity: '1' }
-                        },
-                        flyUp: {
-                            '0%': { transform: 'translateY(0) scale(1)', opacity: '1' },
-                            '100%': { transform: 'translateY(-120vh) scale(0.5)', opacity: '0' }
-                        },
-                        pop: {
-                            '0%': { transform: 'scale(1)' },
-                            '40%': { transform: 'scale(1.4)' },
-                            '100%': { transform: 'scale(1)' },
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+  <style>
+    :root {
+      --bg-header-light: #f0f4f9;
+      --bg-header-dark: #1e1f20;
+      --bg-main-light: #f0f4f9;
+      --bg-main-dark: #1e1f20;
+      --bg-container-light: #ffffff;
+      --bg-container-dark: #37393b;
+      --bg-popup-light: #f0f4f9;
+      --bg-popup-dark: #1e1f20;
+      
+      --bg-active-light: #0b57d0;
+      --bg-active-dark: #a8c7fa;
+      --bg-doc-light: #d3e3fd;
+      --bg-doc-dark: #0842a0;
 
-    <style>
-        body {
-            background-color: #fbfdf8;
-            color: #191c19;
-            overflow-x: hidden;
-        }
-        
-        /* Material Symbols Utilities */
-        .material-symbols-rounded {
-            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-            display: inline-block;
-            vertical-align: middle;
-            font-size: 24px; 
-        }
-        .icon-filled {
-            font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
-        }
+      --bg-menu-light: #b3d7ef;
+      --bg-menu-dark: #004a77;
 
-        /* Material 3 Elevation & Shapes */
-        .card-expressive {
-            border-radius: 28px;
-            transition: all 0.3s cubic-bezier(0.2, 0.0, 0, 1.0);
-        }
-        
-        .card-expressive:hover {
-            transform: scale(1.02);
-            box-shadow: 0 4px 8px 3px rgba(0,0,0,0.05);
-        }
+      --bg-request-popup: #e9eef6;
+      --border-dashed: #8e918f;
 
-        .avatar-blob {
-            border-radius: 35% 65% 30% 70% / 60% 40% 60% 40%;
-            transition: all 0.5s ease;
-        }
-        .avatar-blob:hover {
-            border-radius: 50%;
-        }
+      --text-color: #1f1f1f;
+      --icon-device-color: #000000;
+    }
 
-        .dashed-border {
-            background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='24' ry='24' stroke='%2374796DFF' stroke-width='2' stroke-dasharray='12%2c 12' stroke-dashoffset='0' stroke-linecap='square'/%3e%3c/svg%3e");
-        }
+    [data-theme="dark"] {
+      --text-color: #e3e3e3;
+      --icon-device-color: #000000;
+    }
 
-        /* Scrollbar */
-        ::-webkit-scrollbar {
-            width: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: transparent;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #dcf5d6;
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #bcebc3;
-        }
+    * {
+      font-family: 'Google Sans Flex', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-variation-settings: "ROND" 100;
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
 
-        .animate-icon-pop {
-            animation: pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-        }
-    </style>
+    body {
+      font-family: 'Google Sans Flex', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-variation-settings: "ROND" 100;
+      background-color: var(--bg-main-light);
+      color: var(--text-color);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    [data-theme="dark"] body {
+      background-color: var(--bg-main-dark);
+    }
+
+    /* MATERIAL SYMBOLS ROUNDED & HIỆU ỨNG FILLED */
+    .material-symbols-rounded {
+      font-family: 'Material Symbols Rounded';
+      font-weight: normal;
+      font-style: normal;
+      font-size: 24px;
+      line-height: 1;
+      display: inline-block;
+      text-transform: none;
+      letter-spacing: normal;
+      word-wrap: normal;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      transition: font-variation-settings 0.15s ease, transform 0.15s ease;
+    }
+
+    /* 1. KHI NHẤN HOẶC GIỮ CÁC NÚT: CHUYỂN SANG STYLE FILLED */
+    button:active .material-symbols-rounded,
+    .btn-icon:active .material-symbols-rounded,
+    .btn-pill:active .material-symbols-rounded,
+    .btn-action-text:active .material-symbols-rounded,
+    .btn-dialog:active .material-symbols-rounded,
+    .dropdown-item:active .material-symbols-rounded,
+    .device-item-card:active .material-symbols-rounded,
+    .file-delete-overlay:active .material-symbols-rounded,
+    .radio-label:active .material-symbols-rounded {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24 !important;
+    }
+
+    /* 2. KHI MỤC ĐƯỢC CHỌN */
+    .radio-label input[type="radio"]:checked + .material-symbols-rounded,
+    .radio-label:has(input[type="radio"]:checked) .material-symbols-rounded,
+    .selected .material-symbols-rounded,
+    .active .material-symbols-rounded,
+    .device-circle-wrapper.success .material-symbols-rounded {
+      font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24 !important;
+    }
+
+    /* HIỆU ỨNG LIQUID GLASS */
+    .liquid-glass {
+      box-shadow: inset 0px -2.5px 2px -2px #b3b3b3,
+                  inset 0px 2.5px 2px -2px #b3b3b3,
+                  0 0 1.5px black;
+      background: #ffffff26;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: background 0.2s ease, box-shadow 0.2s ease, backdrop-filter 0.2s ease;
+    }
+
+    /* 1. HEADER */
+    header {
+      height: 64px;
+      padding: 5px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background-color: var(--bg-header-light);
+      transition: background-color 0.25s ease;
+    }
+
+    [data-theme="dark"] header {
+      background-color: var(--bg-header-dark);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .header-title-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .header-device-badge {
+      font-size: 13px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-icon {
+      border: none;
+      outline: none;
+      cursor: pointer;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      color: inherit;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s ease, background 0.2s ease;
+    }
+
+    .btn-icon:hover {
+      background: rgba(255, 255, 255, 0.4);
+    }
+
+    .btn-icon:active {
+      transform: scale(0.92);
+    }
+
+    [data-theme="dark"] .btn-icon:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    /* 2. MAIN LAYOUT */
+    main {
+      flex: 1;
+      padding: 20px;
+      background-color: var(--bg-main-light);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: background-color 0.25s ease;
+    }
+
+    [data-theme="dark"] main {
+      background-color: var(--bg-main-dark);
+    }
+
+    .main-container {
+      flex: 1;
+      border-radius: 25px;
+      padding: 5px;
+      display: flex;
+      gap: 5px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* 2a. Select File Container */
+    #select-file-container {
+      flex: 1;
+      border: 2px dashed var(--border-dashed);
+      border-radius: 25px;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      text-align: center;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    #select-file-container.dragover {
+      border-color: #0b57d0;
+      background: rgba(11, 87, 208, 0.05);
+    }
+
+    .circle-icon-library {
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #0b57d0;
+    }
+
+    [data-theme="dark"] .circle-icon-library {
+      color: #a8c7fa;
+    }
+
+    .circle-icon-library .material-symbols-rounded {
+      font-size: 38px;
+    }
+
+    .drop-text {
+      font-size: 19px;
+      font-weight: 700;
+    }
+
+    .select-actions {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .btn-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 22px;
+      border-radius: 24px;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      transition: transform 0.12s, background 0.2s;
+    }
+
+    .btn-pill:hover {
+      transform: translateY(-1px);
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    .btn-pill:active {
+      transform: scale(0.96);
+    }
+
+    /* 2b. Split View: Selected Files + Share Target Devices */
+    #active-transfer-view {
+      display: none;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      gap: 5px;
+    }
+
+    .selected-file-container {
+      flex: 0.5;
+      border-radius: 25px;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .file-grid {
+      flex: 1;
+      padding: 8px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      overflow-y: auto;
+      align-content: start;
+    }
+
+    .file-preview-card {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      height: auto;
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #0b57d0;
+    }
+
+    [data-theme="dark"] .file-preview-card {
+      color: #d3e3fd;
+    }
+
+    .file-preview-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .file-preview-card .material-symbols-rounded {
+      font-size: 38px;
+    }
+
+    .file-delete-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      cursor: pointer;
+      background: rgba(0, 0, 0, 0.45) !important;
+    }
+
+    .file-preview-card:hover .file-delete-overlay {
+      opacity: 1;
+    }
+
+    .file-delete-overlay .material-symbols-rounded {
+      color: #ffffff;
+      font-size: 28px;
+    }
+
+    .selected-files-bottom {
+      padding: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid rgba(0,0,0,0.05);
+      position: relative;
+    }
+
+    .btn-action-text {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      border: none;
+      color: inherit;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 18px;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+
+    .btn-action-text:hover {
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    .btn-action-text:active {
+      transform: scale(0.95);
+    }
+
+    .add-file-dropdown {
+      position: absolute;
+      bottom: 50px;
+      right: 10px;
+      background-color: var(--bg-menu-light);
+      border-radius: 16px;
+      padding: 6px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      z-index: 10;
+    }
+
+    [data-theme="dark"] .add-file-dropdown {
+      background-color: var(--bg-menu-dark);
+      color: #ffffff;
+    }
+
+    .dropdown-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      cursor: pointer;
+      border: none;
+      background: transparent;
+      color: inherit;
+      font-family: inherit;
+      text-align: left;
+      font-weight: 500;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .dropdown-item:hover {
+      background: rgba(255,255,255,0.25);
+    }
+
+    .dropdown-item:active {
+      transform: scale(0.97);
+    }
+
+    /* 2c. Share File Container */
+    .share-file-container {
+      flex: 2;
+      border-radius: 25px;
+      padding: 5px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .device-grid {
+      flex: 1;
+      padding: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      grid-auto-rows: 150px;
+      gap: 14px;
+      overflow-y: auto;
+      align-content: start;
+    }
+
+    .device-item-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 8px;
+      border-radius: 20px;
+      cursor: pointer;
+      text-align: center;
+      transition: transform 0.15s, background 0.18s;
+    }
+
+    .device-item-card:hover {
+      transform: translateY(-3px);
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    .device-item-card:active {
+      transform: scale(0.95);
+    }
+
+    .device-avatar-wrap {
+      position: relative;
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+
+    .device-avatar-wrap .progress-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 72px;
+      height: 72px;
+      transform: rotate(-90deg);
+      display: none;
+    }
+
+    .device-avatar-wrap .progress-svg circle {
+      fill: none;
+      stroke-width: 4;
+      stroke-linecap: round;
+    }
+
+    .device-avatar-wrap .progress-svg .circle-bg {
+      stroke: rgba(0, 0, 0, 0.08);
+    }
+
+    [data-theme="dark"] .device-avatar-wrap .progress-svg .circle-bg {
+      stroke: rgba(255, 255, 255, 0.12);
+    }
+
+    .device-avatar-wrap .progress-svg .circle-bar {
+      stroke: #0b57d0;
+      stroke-dasharray: 201;
+      stroke-dashoffset: 201;
+      transition: stroke-dashoffset 0.12s linear;
+    }
+
+    .device-circle-wrapper {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background-color: #e9eef6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      transition: background-color 0.3s ease;
+    }
+
+    .device-circle-wrapper .material-symbols-rounded {
+      font-size: 30px;
+      color: var(--icon-device-color);
+      transition: color 0.3s ease;
+    }
+
+    .device-circle-wrapper.success {
+      background-color: #0b57d0 !important;
+    }
+
+    .device-circle-wrapper.success .material-symbols-rounded {
+      color: #ffffff !important;
+    }
+
+    .device-avatar-wrap .progress-percent-badge {
+      position: absolute;
+      bottom: -4px;
+      background: #0b57d0;
+      color: #ffffff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 8px;
+      display: none;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .device-name-text {
+      font-weight: 700;
+      font-size: 14px;
+      margin-bottom: 2px;
+      width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .device-sub-text {
+      font-weight: 500;
+      font-size: 11px;
+      opacity: 0.85;
+      width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: color 0.2s;
+    }
+
+    .device-sub-text.transferring {
+      color: #0b57d0;
+      font-weight: 700;
+    }
+
+    [data-theme="dark"] .device-sub-text.transferring {
+      color: #a8c7fa;
+    }
+
+    /* 3. MODAL POPUPS & HIỆU ỨNG BIẾN HÌNH (CONTAINER TRANSFORM) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Riêng cấu hình backdrop cho modal Cài đặt để biến hình mượt */
+    #settings-modal {
+      opacity: 0;
+      pointer-events: none;
+      background-color: rgba(0, 0, 0, 0);
+      backdrop-filter: blur(0px);
+      -webkit-backdrop-filter: blur(0px);
+      transition: background-color 0.35s ease, backdrop-filter 0.35s ease, -webkit-backdrop-filter 0.35s ease;
+    }
+
+    #settings-modal.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #settings-modal.backdrop-active {
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    /* Khung cửa sổ cài đặt biến hình */
+    .settings-modal-window {
+      width: 90%;
+      max-width: 440px;
+      border-radius: 25px;
+      padding: 16px;
+      overflow: hidden;
+      transform-origin: center center;
+      will-change: transform, border-radius;
+    }
+
+    [data-theme="dark"] .settings-modal-window {
+      color: #ffffff;
+    }
+
+    /* Container bọc nội dung cài đặt để fade in/out không bị vỡ font khi co giãn */
+    .settings-modal-content {
+      width: 100%;
+      opacity: 1;
+      transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .settings-modal-window.morphing-contracted .settings-modal-content {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .settings-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+
+    .settings-title-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .settings-item {
+      border-radius: 18px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .settings-item-title {
+      font-weight: 600;
+      font-size: 14px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .settings-input {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(0,0,0,0.15);
+      background: transparent;
+      color: inherit;
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      margin-bottom: 10px;
+    }
+
+    [data-theme="dark"] .settings-input {
+      border-color: rgba(255,255,255,0.2);
+    }
+
+    .settings-btn-row {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .radio-option-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .radio-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 4px 6px;
+      border-radius: 8px;
+      transition: background 0.15s;
+    }
+
+    .radio-label:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+
+    .radio-label input[type="radio"] {
+      accent-color: #0b57d0;
+      width: 17px;
+      height: 17px;
+    }
+
+    /* Modal Yêu cầu chia sẻ tệp (Bên nhận B) */
+    .request-modal-window {
+      width: 90%;
+      max-width: 460px;
+      border-radius: 25px;
+      padding: 20px;
+      transform: scale(0.92);
+      transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+      color: #1f1f1f;
+    }
+
+    [data-theme="dark"] .request-modal-window {
+      color: #e3e3e3;
+    }
+
+    .modal-backdrop.open .request-modal-window {
+      transform: scale(1);
+    }
+
+    .request-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .request-header-info {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .request-avatar-wrap {
+      position: relative;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .request-header .progress-svg {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 64px;
+      height: 64px;
+      transform: rotate(-90deg);
+      display: none;
+    }
+
+    .request-header .progress-svg circle {
+      fill: none;
+      stroke-width: 4;
+      stroke-linecap: round;
+    }
+
+    .request-header .progress-svg .circle-bg {
+      stroke: rgba(0,0,0,0.1);
+    }
+
+    .request-header .progress-svg .circle-bar {
+      stroke: #0b57d0;
+      stroke-dasharray: 176;
+      stroke-dashoffset: 176;
+      transition: stroke-dashoffset 0.2s linear;
+    }
+
+    .request-avatar-circle {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background-color: #e9eef6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color 0.3s ease;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    }
+
+    .request-avatar-circle .material-symbols-rounded {
+      font-size: 28px;
+      color: #000000;
+    }
+
+    .request-avatar-circle.success {
+      background-color: #0b57d0 !important;
+    }
+
+    .request-avatar-circle.success .material-symbols-rounded {
+      color: #ffffff !important;
+    }
+
+    .request-avatar-wrap .progress-percent-badge {
+      position: absolute;
+      bottom: -6px;
+      background: #0b57d0;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .request-sender-name {
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .request-transfer-bytes {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0b57d0;
+      margin-top: 3px;
+      display: none;
+    }
+
+    [data-theme="dark"] .request-transfer-bytes {
+      color: #a8c7fa;
+    }
+
+    .request-main-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .request-preview-list {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      max-height: 180px;
+      overflow-y: auto;
+      margin-bottom: 14px;
+      align-content: start;
+    }
+
+    .request-file-info {
+      font-size: 13px;
+      line-height: 1.5;
+      margin-bottom: 12px;
+      padding: 10px 14px;
+      border-radius: 16px;
+    }
+
+    .request-pin-badge {
+      display: inline-block;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 2px;
+      background: rgba(11, 87, 208, 0.12);
+      color: #0b57d0;
+      padding: 6px 14px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+
+    .request-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .btn-dialog {
+      padding: 9px 20px;
+      border-radius: 20px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn-dialog:active {
+      transform: scale(0.95);
+    }
+
+    .btn-dialog.btn-confirm {
+      background-color: #0b57d0 !important;
+      color: #ffffff !important;
+    }
+  </style>
 </head>
-<body class="h-screen flex flex-col items-center justify-between p-4 md:p-6 lg:p-8 relative">
+<body>
 
-    <!-- Background Decoration -->
-    <div class="fixed top-0 left-0 w-full h-full overflow-hidden -z-10 pointer-events-none">
-        <div class="absolute top-[-10%] left-[-10%] w-[50vw] h-[50vw] bg-green-200/20 rounded-full blur-[100px]"></div>
-        <div class="absolute bottom-[-10%] right-[-10%] w-[50vw] h-[50vw] bg-emerald-200/20 rounded-full blur-[100px]"></div>
+  <!-- 1. HEADER -->
+  <header>
+    <div class="header-left">
+      <div class="header-title-box">
+        <span class="material-symbols-rounded">wifi_tethering</span>
+        <span>Airdrop</span>
+      </div>
+      <div class="header-device-badge liquid-glass" id="current-device-display">
+        <span class="material-symbols-rounded" id="current-device-icon" style="font-size: 18px;">computer</span>
+        <span id="current-device-name">Đang nhận diện...</span>
+      </div>
     </div>
+    <div class="header-right">
+      <button class="btn-icon liquid-glass" id="open-settings-btn" title="Cài đặt">
+        <span class="material-symbols-rounded">settings</span>
+      </button>
+    </div>
+  </header>
 
-    <!-- Header -->
-    <header class="w-full max-w-7xl flex justify-between items-center z-10 mb-4 lg:mb-6 shrink-0">
-        <div class="flex items-center gap-3">
-            <div class="w-10 h-10 lg:w-12 lg:h-12 bg-md-sys-primary text-white rounded-2xl flex items-center justify-center shadow-lg shadow-green-200">
-                <i class="ph ph-share-network text-xl lg:text-2xl"></i>
+  <!-- 2. MAIN CONTAINER -->
+  <main>
+    <div class="main-container liquid-glass">
+      
+      <!-- 2a. Vùng chọn tệp ban đầu -->
+      <div id="select-file-container">
+        <div class="circle-icon-library liquid-glass">
+          <span class="material-symbols-rounded">library_add</span>
+        </div>
+        <div class="drop-text">Thả tệp hoặc thư mục vào đây để gửi</div>
+        <div class="select-actions">
+          <button class="btn-pill liquid-glass" id="btn-browse-file">
+            <span class="material-symbols-rounded">file_copy</span>
+            <span>Chọn tệp</span>
+          </button>
+          <button class="btn-pill liquid-glass" id="btn-browse-folder">
+            <span class="material-symbols-rounded">folder_copy</span>
+            <span>Chọn thư mục</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 2b & 2c. Vùng hiển thị sau khi chọn tệp -->
+      <div id="active-transfer-view">
+        <div class="selected-file-container liquid-glass">
+          <div class="section-title">
+            <span>Tệp đã chọn</span>
+            <span id="selected-files-count" style="font-size: 13px; opacity: 0.7;">0 tệp</span>
+          </div>
+          <div class="file-grid" id="selected-file-grid"></div>
+          
+          <div class="selected-files-bottom">
+            <button class="btn-action-text liquid-glass" id="btn-clear-all">
+              <span class="material-symbols-rounded">delete</span>
+              <span>Xóa toàn bộ</span>
+            </button>
+
+            <button class="btn-action-text liquid-glass" id="btn-add-more">
+              <span class="material-symbols-rounded">add</span>
+              <span>Thêm</span>
+            </button>
+
+            <div class="add-file-dropdown" id="add-dropdown-menu">
+              <button class="dropdown-item" id="menu-add-file">
+                <span class="material-symbols-rounded">file_copy</span>
+                <span>Chọn tệp</span>
+              </button>
+              <button class="dropdown-item" id="menu-add-folder">
+                <span class="material-symbols-rounded">folder_copy</span>
+                <span>Chọn thư mục</span>
+              </button>
             </div>
-            <div>
-                <h1 class="text-xl lg:text-2xl font-semibold tracking-tight text-green-900">ShareDrop <span class="text-green-600/60 text-sm font-normal">Expressive</span></h1>
-                <p class="text-[10px] lg:text-xs text-gray-500">P2P File Transfer</p>
-            </div>
+          </div>
+        </div>
+
+        <div class="share-file-container liquid-glass">
+          <div class="section-title">
+            <span>Thiết bị xung quanh</span>
+            <span style="font-size: 12px; font-weight: normal; opacity: 0.7;">Nhấn vào thiết bị để gửi</span>
+          </div>
+          <div class="device-grid" id="nearby-devices-grid"></div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <input type="file" id="file-input-element" multiple style="display: none;" />
+  <input type="file" id="folder-input-element" webkitdirectory directory multiple style="display: none;" />
+
+  <!-- POPUP 1: CÀI ĐẶT (ĐÃ BỌC CONTENT ĐỂ MORPH BIẾN HÌNH HOÀN HẢO) -->
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="settings-modal-window liquid-glass">
+      <div class="settings-modal-content">
+        <div class="settings-header">
+          <div class="settings-title-left">
+            <span class="material-symbols-rounded">settings</span>
+            <span>Cài đặt</span>
+          </div>
+          <button class="btn-icon liquid-glass" id="close-settings-btn" title="Đóng">
+            <span class="material-symbols-rounded">close</span>
+          </button>
+        </div>
+
+        <!-- Mục Tên thiết bị -->
+        <div class="settings-item liquid-glass">
+          <div class="settings-item-title">Tên thiết bị</div>
+          <input type="text" class="settings-input" id="setting-device-name-input" placeholder="Nhập tên thiết bị..." />
+          <div class="settings-btn-row">
+            <button class="btn-dialog btn-cancel liquid-glass" id="btn-cancel-device-name">Hủy</button>
+            <button class="btn-dialog btn-confirm liquid-glass" id="btn-save-device-name">OK</button>
+          </div>
+        </div>
+
+        <!-- Mục Giao diện -->
+        <div class="settings-item liquid-glass">
+          <div class="settings-item-title">
+            <span class="material-symbols-rounded">contrast</span>
+            <span>Giao diện</span>
+          </div>
+          <div class="radio-option-group">
+            <label class="radio-label">
+              <input type="radio" name="theme-radio" value="light" />
+              <span class="material-symbols-rounded">light_mode</span>
+              <span>Sáng</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="theme-radio" value="dark" />
+              <span class="material-symbols-rounded">dark_mode</span>
+              <span>Tối</span>
+            </label>
+            <label class="radio-label">
+              <input type="radio" name="theme-radio" value="system" />
+              <span class="material-symbols-rounded">contrast</span>
+              <span>Theo hệ thống</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POPUP 2: YÊU CẦU CHIA SẺ TỆP (BÊN NHẬN) -->
+  <div class="modal-backdrop" id="incoming-request-modal">
+    <div class="request-modal-window liquid-glass">
+      <div class="request-header">
+        <div class="request-avatar-wrap liquid-glass">
+          <svg class="progress-svg" id="progress-circle-svg" viewBox="0 0 64 64">
+            <circle class="circle-bg" cx="32" cy="32" r="28" />
+            <circle class="circle-bar" id="progress-circle-bar" cx="32" cy="32" r="28" />
+          </svg>
+          <div class="request-avatar-circle" id="request-avatar-box">
+            <span class="material-symbols-rounded" id="request-device-icon">computer</span>
+          </div>
+          <span class="progress-percent-badge" id="request-percent-text">0%</span>
         </div>
         
-        <!-- My Identity -->
-        <div class="flex items-center gap-2 lg:gap-3 bg-white/60 backdrop-blur-md border border-white/50 px-3 py-1.5 lg:px-4 lg:py-2 rounded-full shadow-sm">
-            <div class="text-right hidden sm:block">
-                <p class="text-[10px] lg:text-xs text-gray-400 font-medium uppercase tracking-wider">Bạn là</p>
-                <p id="myName" class="text-xs lg:text-sm font-semibold text-green-800">Đang tạo...</p>
-            </div>
-            <div class="relative">
-                <div id="myAvatar" class="w-8 h-8 lg:w-10 lg:h-10 bg-green-100 rounded-full flex items-center justify-center text-lg lg:text-xl overflow-hidden border-2 border-white shadow-sm">
-                    ...
-                </div>
-                <div class="absolute bottom-0 right-0 w-2.5 h-2.5 lg:w-3 lg:h-3 bg-green-500 border-2 border-white rounded-full"></div>
-            </div>
+        <div class="request-header-info">
+          <div class="request-sender-name" id="request-sender-name">iPhone của Hoàng</div>
+          <div class="request-transfer-bytes" id="request-transfer-bytes">00 MB / 00 MB</div>
         </div>
-    </header>
+      </div>
 
-    <!-- Main Content: Conditional Layout -->
-    <main class="flex-1 w-full max-w-7xl relative overflow-hidden pb-24 lg:pb-4 lg:grid lg:grid-cols-2 lg:gap-8 transition-all duration-300">
-        
-        <!-- VIEW 1: RADAR (MQTT) -->
-        <div id="view-radar" class="flex flex-col h-full bg-white/40 backdrop-blur-sm rounded-[32px] border border-white/60 p-4 lg:p-6 relative overflow-y-auto lg:flex">
-            <div class="flex items-center justify-between mb-6">
-                <h2 class="text-lg lg:text-xl font-semibold text-green-900 flex items-center gap-2">
-                    <span class="material-symbols-rounded text-green-600 text-[28px]">radar</span>
-                    <span>Radar Mạng LAN</span>
-                </h2>
-                <span class="text-[10px] lg:text-xs bg-blue-100 text-blue-800 px-2 lg:px-3 py-1 rounded-full font-medium border border-blue-200 flex items-center">
-                    <i class="ph-bold ph-broadcast mr-1"></i>MQTT
-                </span>
-            </div>
+      <div class="request-main-title" id="request-status-title">Yêu cầu chia sẻ tệp</div>
+      
+      <div class="request-preview-list" id="request-file-preview-list"></div>
 
-            <div class="text-center mb-6">
-                <h3 id="statusText" class="text-xl lg:text-2xl font-medium text-green-950 tracking-tight">
-                    Đang tìm thiết bị...
-                </h3>
-                <p class="text-xs lg:text-sm text-gray-500">Dùng MQTT để tìm nhau trong cùng mạng</p>
-            </div>
+      <div class="request-file-info liquid-glass" id="request-file-meta-text">
+        Đang tải thông tin tệp...
+      </div>
 
-            <div id="peerGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 lg:gap-4 w-full"></div>
-            
-            <div id="radarScanner" class="flex-1 flex flex-col items-center justify-center min-h-[200px] opacity-50">
-                <div class="relative flex items-center justify-center">
-                    <div class="absolute w-40 h-40 lg:w-48 lg:h-48 bg-green-100/50 rounded-full animate-radar-ping"></div>
-                    <div class="absolute w-28 h-28 lg:w-32 lg:h-32 bg-green-200/40 rounded-full animate-radar-ping" style="animation-delay: 0.5s"></div>
-                    <i class="ph ph-wifi-high text-3xl lg:text-4xl text-green-300"></i>
-                </div>
-            </div>
-        </div>
+      <div class="request-pin-badge" id="request-pin-display">Mã PIN: 0000</div>
 
-        <!-- VIEW 2: DIRECT QR (PEERJS) -->
-        <div id="view-direct" class="hidden flex-col h-full bg-white rounded-[32px] shadow-sm border border-green-100 p-4 lg:p-6 relative overflow-y-auto lg:flex">
-            <div class="flex items-center justify-between mb-6">
-                <h2 class="text-lg lg:text-xl font-semibold text-green-900 flex items-center gap-2">
-                    <i class="ph-fill ph-qr-code text-green-600"></i> Chia sẻ trực tiếp
-                </h2>
-                <span class="text-[10px] lg:text-xs bg-orange-100 text-orange-800 px-2 lg:px-3 py-1 rounded-full font-medium border border-orange-200 flex items-center">
-                    <i class="ph-bold ph-arrows-left-right mr-1"></i>PeerJS
-                </span>
-            </div>
-
-            <div class="flex-1 flex flex-col items-center justify-center text-center">
-                
-                <div id="dropZone" class="w-full dashed-border rounded-[24px] p-6 lg:p-8 flex flex-col items-center justify-center cursor-pointer hover:bg-green-50/50 transition-colors group mb-6 relative">
-                    <input type="file" id="directFileInput" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                    
-                    <div id="dropZoneContent" class="pointer-events-none transition-all duration-300">
-                        <div class="w-14 h-14 lg:w-16 lg:h-16 bg-green-50 text-green-600 rounded-full flex items-center justify-center text-2xl lg:text-3xl mb-3 mx-auto group-hover:scale-110 transition-transform">
-                            <i class="ph ph-upload-simple"></i>
-                        </div>
-                        <p class="text-base lg:text-lg font-medium text-gray-700">Chọn file để gửi</p>
-                        <p class="text-xs lg:text-sm text-gray-400">Không cần radar, chỉ cần quét mã</p>
-                    </div>
-
-                    <div id="selectedFileView" class="hidden pointer-events-none w-full">
-                        <div class="bg-green-100/50 p-4 rounded-xl flex items-center gap-3 text-left">
-                            <div id="selectedFileIcon" class="bg-white w-12 h-12 flex items-center justify-center rounded-lg text-green-700 text-xl shadow-sm overflow-hidden">
-                                <i class="ph-fill ph-file"></i>
-                            </div>
-                            <div class="flex-1 min-w-0">
-                                <p id="directFileName" class="text-sm font-semibold text-gray-900 truncate">file.txt</p>
-                                <p id="directFileSize" class="text-xs text-gray-500">0 MB</p>
-                            </div>
-                            <div class="text-green-600">
-                                <i class="ph-fill ph-check-circle"></i>
-                            </div>
-                        </div>
-                        <p class="text-xs text-green-600 mt-2 font-medium">Đã chọn file. Sẵn sàng tạo mã.</p>
-                    </div>
-                </div>
-
-                <button id="btnGenerateQR" disabled onclick="generateQRCode()" class="w-full py-3 lg:py-4 rounded-full bg-gray-200 text-gray-400 font-semibold text-base lg:text-lg transition-all flex items-center justify-center gap-2 disabled:cursor-not-allowed data-[active=true]:bg-md-sys-primary data-[active=true]:text-white data-[active=true]:shadow-lg data-[active=true]:shadow-green-200 hover:data-[active=true]:bg-green-800">
-                    <i class="ph-bold ph-qr-code"></i>
-                    Tạo mã chia sẻ
-                </button>
-
-                <div id="qrContainer" class="hidden mt-6 w-full flex flex-col items-center animate-[float_0.3s_ease-out]">
-                    <div class="bg-white p-4 rounded-2xl shadow-lg border border-gray-100 mb-4">
-                        <div id="qrcode"></div>
-                    </div>
-                    <p class="text-xs lg:text-sm text-gray-500 max-w-xs mx-auto">
-                        Người nhận dùng Camera quét mã này để kết nối thẳng tới bạn qua PeerJS.
-                    </p>
-                    <button onclick="resetDirectShare()" class="mt-4 text-xs lg:text-sm text-red-500 hover:text-red-700 font-medium">
-                        Hủy bỏ
-                    </button>
-                </div>
-
-            </div>
-        </div>
-
-    </main>
-
-    <!-- Bottom Navigation Bar -->
-    <nav class="fixed bottom-0 left-0 w-full bg-[#fbfdf8]/95 backdrop-blur-xl border-t border-green-100 px-6 py-3 lg:hidden flex justify-around items-center z-40 pb-6 safe-area-pb shadow-[0_-5px_20px_rgba(0,0,0,0.03)]">
-        <button onclick="switchTab('radar')" id="nav-btn-radar" class="flex flex-col items-center gap-1 w-20 group relative">
-            <div id="nav-indicator-radar" class="px-5 py-1.5 rounded-full bg-md-sys-container text-green-900 transition-all duration-300">
-                <span id="nav-icon-radar" class="material-symbols-rounded icon-filled text-2xl">radar</span>
-            </div>
-            <span id="nav-text-radar" class="text-xs font-semibold text-green-900 transition-colors">Radar</span>
-        </button>
-
-        <button onclick="switchTab('direct')" id="nav-btn-direct" class="flex flex-col items-center gap-1 w-20 group relative text-gray-400">
-            <div id="nav-indicator-direct" class="px-5 py-1.5 rounded-full bg-transparent text-gray-400 transition-all duration-300">
-                <i id="nav-icon-direct" class="ph ph-qr-code text-2xl"></i>
-            </div>
-            <span id="nav-text-direct" class="text-xs font-medium text-gray-400 transition-colors">Direct QR</span>
-        </button>
-    </nav>
-
-    <!-- Footer -->
-    <footer class="w-full text-center py-2 text-gray-400 text-xs relative z-10 shrink-0 hidden lg:block">
-        <p>Bảo mật: File được truyền trực tiếp (P2P), không lưu trên Server.</p>
-    </footer>
-
-    <!-- Hidden Input for Radar Mode -->
-    <input type="file" id="radarFileInput" class="hidden">
-
-    <!-- Modal: Incoming File Request (Confirmation) -->
-    <div id="incomingModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/20 backdrop-blur-sm hidden opacity-0 transition-opacity duration-300">
-        <div class="bg-[#fbfdf8] w-full max-w-sm p-6 rounded-[32px] shadow-2xl border border-white transform scale-95 transition-transform duration-300 m-4" id="incomingModalContent">
-            <div class="flex flex-col items-center text-center">
-                <!-- Thumbnail Preview in Modal if available -->
-                <div id="modalFileIcon" class="w-16 h-16 bg-green-100 text-green-700 rounded-full flex items-center justify-center mb-4 text-3xl overflow-hidden">
-                    <i class="ph ph-file-arrow-down"></i>
-                </div>
-                
-                <h3 class="text-xl font-semibold text-gray-800 mb-1">Nhận file?</h3>
-                <p class="text-sm text-gray-500 mb-6">
-                    <span id="senderName" class="font-bold text-green-700">Ai đó</span> muốn gửi:
-                </p>
-                
-                <div class="bg-gray-50 w-full p-4 rounded-2xl mb-6 border border-gray-100 flex items-center gap-3">
-                    <div id="modalMiniPreview" class="hidden w-10 h-10 rounded-lg bg-gray-200 overflow-hidden">
-                        <img src="" class="w-full h-full object-cover">
-                    </div>
-                    <div class="flex-1 text-left overflow-hidden">
-                         <p id="fileName" class="text-sm font-medium text-gray-800 truncate">document.pdf</p>
-                         <p id="fileSize" class="text-xs text-gray-500 mt-1">2.4 MB</p>
-                    </div>
-                </div>
-
-                <div class="flex gap-3 w-full">
-                    <button onclick="declineFile()" class="flex-1 py-3 px-6 rounded-full border border-gray-300 text-gray-600 font-medium hover:bg-gray-50 transition-colors">
-                        Từ chối
-                    </button>
-                    <button onclick="acceptFile()" class="flex-1 py-3 px-6 rounded-full bg-md-sys-primary text-white font-medium hover:bg-green-800 shadow-lg shadow-green-200 transition-all">
-                        Chấp nhận
-                    </button>
-                </div>
-            </div>
-        </div>
+      <div class="request-footer" id="request-actions-footer">
+        <button class="btn-dialog btn-cancel liquid-glass" id="btn-request-reject">Hủy</button>
+        <button class="btn-dialog btn-confirm liquid-glass" id="btn-request-accept">Đồng ý</button>
+      </div>
     </div>
+  </div>
 
-    <!-- NEW: Transfer Overlay (Receiver Experience) -->
-    <div id="transferOverlay" class="fixed inset-0 z-[60] flex flex-col items-center justify-center bg-black/60 backdrop-blur-xl hidden transition-opacity duration-500">
-        <!-- Preview Image Container (Animated) -->
-        <div id="transferPreviewContainer" class="relative w-64 h-64 mb-10 flex items-center justify-center">
-            <!-- Image for preview -->
-            <img id="transferPreviewImg" class="w-full h-full object-cover rounded-3xl shadow-2xl border-4 border-white/20 hidden" src="" alt="Preview">
-            <!-- Icon for non-images -->
-            <div id="transferFileIconGeneric" class="w-full h-full bg-gray-800 rounded-3xl flex items-center justify-center hidden border-4 border-white/10">
-                 <i class="ph ph-file text-6xl text-white/50"></i>
-            </div>
-        </div>
+  <script>
+    /* =========================================================================
+       HÀM ĐỊNH DẠNG DUNG LƯỢNG (B, KB, MB, GB, TB)
+       ========================================================================= */
+    function formatBytes(bytes) {
+      if (!bytes || bytes <= 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
 
-        <!-- Info & Progress -->
-        <div class="w-full max-w-sm px-8 text-center">
-            <h3 id="transferFileName" class="text-white text-xl font-semibold mb-2 truncate drop-shadow-md">image.png</h3>
-            <p id="transferPercent" class="text-green-400 text-4xl font-bold mb-6 drop-shadow-sm">0%</p>
-            
-            <div class="w-full bg-white/20 rounded-full h-2 mb-8 backdrop-blur-sm">
-                 <div id="transferProgressBar" class="bg-green-400 h-2 rounded-full transition-all duration-300 shadow-[0_0_10px_rgba(74,222,128,0.5)]" style="width: 0%"></div>
-            </div>
+    /* =========================================================================
+       1. TỰ ĐỘNG NHẬN DIỆN THIẾT BỊ
+       ========================================================================= */
+    function detectCurrentDevice() {
+      const ua = navigator.userAgent;
+      let os = "Không xác định";
+      let type = "máy tính";
+      let icon = "computer";
 
-            <!-- Action Buttons -->
-            <div id="transferActions" class="hidden animate-[float_0.5s_ease-out]">
-                <button id="btnDownloadAgain" onclick="downloadAgain()" class="px-8 py-3 bg-white text-green-900 rounded-full font-bold hover:bg-green-50 transition-all flex items-center gap-2 mx-auto shadow-lg shadow-white/10 active:scale-95">
-                    <i class="ph-bold ph-download-simple"></i> Tải lại
-                </button>
-                <button onclick="closeTransferOverlay()" class="mt-4 text-white/60 text-sm hover:text-white transition-colors">
-                    Đóng
-                </button>
-            </div>
-        </div>
-    </div>
+      if (/tablet|ipad|playbook|silk/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+        type = "tablet";
+        icon = "tablet";
+        os = (/ipad/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) ? "iPadOS" : "Android Tablet";
+      } else if (/Mobile|Android|iP(hone|od)|IEMobile|BlackBerry|Kindle/i.test(ua)) {
+        type = "di động";
+        icon = "smartphone";
+        os = /iPhone|iPod/i.test(ua) ? "iOS" : (/Android/i.test(ua) ? "Android" : "Điện thoại");
+      } else {
+        type = "máy tính";
+        icon = "computer";
+        if (/Win/i.test(ua)) os = "Windows";
+        else if (/Mac/i.test(ua)) os = "macOS";
+        else if (/Linux/i.test(ua)) os = "Linux";
+      }
 
-    <!-- SENDER Overlay (Visual feedback only) -->
-    <div id="senderOverlay" class="fixed inset-0 z-[60] pointer-events-none hidden">
-        <div id="senderFlyingObject" class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 rounded-2xl shadow-2xl overflow-hidden opacity-0">
-             <img id="senderPreviewImg" class="w-full h-full object-cover" src="">
-        </div>
-    </div>
+      let browser = "Web";
+      if (/Edg/i.test(ua)) browser = "Edge";
+      else if (/Chrome/i.test(ua)) browser = "Chrome";
+      else if (/Safari/i.test(ua)) browser = "Safari";
+      else if (/Firefox/i.test(ua)) browser = "Firefox";
 
-    <!-- Toast Notification -->
-    <div id="toast" class="fixed bottom-24 lg:bottom-8 left-1/2 transform -translate-x-1/2 bg-gray-900 text-white px-6 py-3 rounded-full shadow-lg opacity-0 transition-opacity duration-300 pointer-events-none z-50 flex items-center gap-2 w-max max-w-[90%]">
-        <i class="ph ph-info"></i>
-        <span id="toastMsg">Thông báo</span>
-    </div>
+      const defaultName = `${os} (${browser})`;
+      return { os, type, icon, defaultName };
+    }
 
-    <script>
-        // --- MOBILE TAB LOGIC ---
-        let currentTab = 'radar';
-        function switchTab(tab) {
-            currentTab = tab;
-            const radarView = document.getElementById('view-radar');
-            const directView = document.getElementById('view-direct');
-            
-            const navRadar = {
-                btn: document.getElementById('nav-btn-radar'),
-                indicator: document.getElementById('nav-indicator-radar'),
-                icon: document.getElementById('nav-icon-radar'),
-                text: document.getElementById('nav-text-radar')
-            };
-            
-            const navDirect = {
-                btn: document.getElementById('nav-btn-direct'),
-                indicator: document.getElementById('nav-indicator-direct'),
-                icon: document.getElementById('nav-icon-direct'),
-                text: document.getElementById('nav-text-direct')
-            };
+    const detectedInfo = detectCurrentDevice();
+    let currentDeviceName = localStorage.getItem('airdrop_device_name') || detectedInfo.defaultName;
 
-            navRadar.icon.classList.remove('animate-icon-pop');
-            navDirect.icon.classList.remove('animate-icon-pop');
+    const currentDeviceDisplay = document.getElementById('current-device-name');
+    const currentDeviceIcon = document.getElementById('current-device-icon');
+    currentDeviceDisplay.textContent = currentDeviceName;
+    currentDeviceIcon.textContent = detectedInfo.icon;
 
-            if (tab === 'radar') {
-                radarView.classList.remove('hidden');
-                radarView.classList.add('flex');
-                directView.classList.add('hidden');
-                directView.classList.remove('flex');
-                
-                navRadar.indicator.classList.remove('bg-transparent', 'text-gray-400');
-                navRadar.indicator.classList.add('bg-md-sys-container', 'text-green-900');
-                navRadar.icon.classList.add('icon-filled');
-                navRadar.text.classList.remove('text-gray-400', 'font-medium');
-                navRadar.text.classList.add('text-green-900', 'font-semibold');
+    /* =========================================================================
+       2. GIAO DIỆN SÁNG / TỐI (LIGHT / DARK / SYSTEM)
+       ========================================================================= */
+    const rootEl = document.documentElement;
+    let savedTheme = localStorage.getItem('airdrop_theme') || 'system';
 
-                void navRadar.icon.offsetWidth; 
-                navRadar.icon.classList.add('animate-icon-pop');
-                setInactiveNav(navDirect, 'ph', 'ph-qr-code');
+    function applyTheme(theme) {
+      if (theme === 'system') {
+        const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        rootEl.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      } else {
+        rootEl.setAttribute('data-theme', theme);
+      }
+    }
 
-            } else {
-                radarView.classList.add('hidden');
-                radarView.classList.remove('flex');
-                directView.classList.remove('hidden');
-                directView.classList.add('flex');
+    applyTheme(savedTheme);
 
-                setActiveNav(navDirect, 'ph-bold', 'ph-qr-code');
-                void navDirect.icon.offsetWidth; 
-                navDirect.icon.classList.add('animate-icon-pop');
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (localStorage.getItem('airdrop_theme') === 'system') {
+        applyTheme('system');
+      }
+    });
 
-                navRadar.indicator.classList.remove('bg-md-sys-container', 'text-green-900');
-                navRadar.indicator.classList.add('bg-transparent', 'text-gray-400');
-                navRadar.icon.classList.remove('icon-filled');
-                navRadar.text.classList.remove('text-green-900', 'font-semibold');
-                navRadar.text.classList.add('text-gray-400', 'font-medium');
-            }
+    /* =========================================================================
+       3. HIỆU ỨNG BIẾN HÌNH NÚT CÀI ĐẶT <-> CỬA SỔ CÀI ĐẶT (CONTAINER TRANSFORM)
+       ========================================================================= */
+    const settingsModal = document.getElementById('settings-modal');
+    const settingsWindow = settingsModal.querySelector('.settings-modal-window');
+    const openSettingsBtn = document.getElementById('open-settings-btn');
+    const closeSettingsBtn = document.getElementById('close-settings-btn');
+    const deviceNameInput = document.getElementById('setting-device-name-input');
+    const btnSaveDeviceName = document.getElementById('btn-save-device-name');
+    const btnCancelDeviceName = document.getElementById('btn-cancel-device-name');
+    const themeRadios = document.querySelectorAll('input[name="theme-radio"]');
+
+    let isSettingsAnimating = false;
+
+    // HÀM MỞ CÀI ĐẶT: Nút phóng to dần thành Modal ở giữa
+    function openSettings() {
+      if (isSettingsAnimating) return;
+      isSettingsAnimating = true;
+
+      deviceNameInput.value = currentDeviceName;
+      const themeRadio = document.querySelector(`input[name="theme-radio"][value="${savedTheme}"]`);
+      if (themeRadio) themeRadio.checked = true;
+
+      // 1. Kích hoạt modal và làm mờ nội dung để tránh chữ bị méo khi bắt đầu phóng to
+      settingsModal.classList.add('open');
+      settingsWindow.classList.add('morphing-contracted');
+      settingsWindow.style.transition = 'none';
+      settingsWindow.style.transform = 'none';
+      settingsWindow.style.borderRadius = '25px';
+
+      // 2. Lấy vị trí đích (modal ở giữa) và vị trí gốc (nút tròn ở header)
+      const btnRect = openSettingsBtn.getBoundingClientRect();
+      const modalRect = settingsWindow.getBoundingClientRect();
+
+      const btnCenterX = btnRect.left + btnRect.width / 2;
+      const btnCenterY = btnRect.top + btnRect.height / 2;
+      const modalCenterX = modalRect.left + modalRect.width / 2;
+      const modalCenterY = modalRect.top + modalRect.height / 2;
+
+      const deltaX = btnCenterX - modalCenterX;
+      const deltaY = btnCenterY - modalCenterY;
+      const scaleX = btnRect.width / modalRect.width;
+      const scaleY = btnRect.height / modalRect.height;
+
+      // 3. Đặt modal khớp hoàn toàn với vị trí và kích thước tròn của nút bấm
+      settingsWindow.style.transform = `translate3d(${deltaX}px, ${deltaY}px, 0) scale(${scaleX}, ${scaleY})`;
+      settingsWindow.style.borderRadius = '50%';
+
+      // Ẩn nút gốc để người dùng thấy chính nút đó đang phóng to ra
+      openSettingsBtn.style.visibility = 'hidden';
+
+      // Buộc trình duyệt reflow
+      void settingsWindow.offsetWidth;
+
+      // 4. Bắt đầu phóng to từ nút ra giữa màn hình
+      settingsModal.classList.add('backdrop-active');
+      settingsWindow.style.transition = 'transform 0.42s cubic-bezier(0.16, 1, 0.3, 1), border-radius 0.42s cubic-bezier(0.16, 1, 0.3, 1)';
+      settingsWindow.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
+      settingsWindow.style.borderRadius = '25px';
+
+      // Fade-in nội dung mượt mà
+      setTimeout(() => {
+        settingsWindow.classList.remove('morphing-contracted');
+      }, 70);
+
+      const onOpenEnd = (e) => {
+        if (e.target !== settingsWindow || e.propertyName !== 'transform') return;
+        settingsWindow.removeEventListener('transitionend', onOpenEnd);
+        isSettingsAnimating = false;
+      };
+      settingsWindow.addEventListener('transitionend', onOpenEnd);
+    }
+
+    // HÀM ĐÓNG CÀI ĐẶT: Modal thu nhỏ dần và trở về vị trí nút bấm
+    function closeSettings() {
+      if (isSettingsAnimating || !settingsModal.classList.contains('open')) return;
+      isSettingsAnimating = true;
+
+      // 1. Mờ dần nội dung và phông nền
+      settingsWindow.classList.add('morphing-contracted');
+      settingsModal.classList.remove('backdrop-active');
+
+      // 2. Tính toán lại vị trí hiện thời của nút cài đặt (kể cả khi đã đổi kích thước trình duyệt)
+      const btnRect = openSettingsBtn.getBoundingClientRect();
+      const modalRect = settingsWindow.getBoundingClientRect();
+
+      const btnCenterX = btnRect.left + btnRect.width / 2;
+      const btnCenterY = btnRect.top + btnRect.height / 2;
+      const modalCenterX = modalRect.left + modalRect.width / 2;
+      const modalCenterY = modalRect.top + modalRect.height / 2;
+
+      const deltaX = btnCenterX - modalCenterX;
+      const deltaY = btnCenterY - modalCenterY;
+      const scaleX = btnRect.width / modalRect.width;
+      const scaleY = btnRect.height / modalRect.height;
+
+      // 3. Hiệu ứng co lại về hình tròn của nút bấm
+      settingsWindow.style.transition = 'transform 0.36s cubic-bezier(0.2, 0, 0, 1), border-radius 0.36s cubic-bezier(0.2, 0, 0, 1)';
+      settingsWindow.style.transform = `translate3d(${deltaX}px, ${deltaY}px, 0) scale(${scaleX}, ${scaleY})`;
+      settingsWindow.style.borderRadius = '50%';
+
+      const onCloseEnd = (e) => {
+        if (e.target !== settingsWindow || e.propertyName !== 'transform') return;
+        settingsWindow.removeEventListener('transitionend', onCloseEnd);
+
+        // Khôi phục nút bấm hiển thị trở lại
+        openSettingsBtn.style.visibility = 'visible';
+
+        // Tắt modal và giải phóng style inline
+        settingsModal.classList.remove('open');
+        settingsWindow.classList.remove('morphing-contracted');
+        settingsWindow.style.transition = '';
+        settingsWindow.style.transform = '';
+        settingsWindow.style.borderRadius = '';
+        isSettingsAnimating = false;
+      };
+      settingsWindow.addEventListener('transitionend', onCloseEnd);
+    }
+
+    // Sự kiện mở & đóng cài đặt
+    openSettingsBtn.addEventListener('click', openSettings);
+    closeSettingsBtn.addEventListener('click', closeSettings);
+
+    // Đóng khi click ngoài vùng modal
+    settingsModal.addEventListener('click', (e) => {
+      if (e.target === settingsModal) {
+        closeSettings();
+      }
+    });
+
+    btnSaveDeviceName.addEventListener('click', () => {
+      const val = deviceNameInput.value.trim();
+      if (val) {
+        currentDeviceName = val;
+        localStorage.setItem('airdrop_device_name', currentDeviceName);
+        currentDeviceDisplay.textContent = currentDeviceName;
+        broadcastPresence();
+      }
+      closeSettings();
+    });
+
+    btnCancelDeviceName.addEventListener('click', () => {
+      deviceNameInput.value = currentDeviceName;
+      closeSettings();
+    });
+
+    themeRadios.forEach(radio => {
+      radio.addEventListener('change', (e) => {
+        savedTheme = e.target.value;
+        localStorage.setItem('airdrop_theme', savedTheme);
+        applyTheme(savedTheme);
+      });
+    });
+
+    /* =========================================================================
+       4. QUẢN LÝ DANH SÁCH FILE ĐÃ CHỌN
+       ========================================================================= */
+    let selectedFiles = [];
+
+    const selectFileContainer = document.getElementById('select-file-container');
+    const activeTransferView = document.getElementById('active-transfer-view');
+    const selectedFileGrid = document.getElementById('selected-file-grid');
+    const selectedFilesCount = document.getElementById('selected-files-count');
+
+    const fileInput = document.getElementById('file-input-element');
+    const folderInput = document.getElementById('folder-input-element');
+    const btnBrowseFile = document.getElementById('btn-browse-file');
+    const btnBrowseFolder = document.getElementById('btn-browse-folder');
+
+    const btnClearAll = document.getElementById('btn-clear-all');
+    const btnAddMore = document.getElementById('btn-add-more');
+    const addDropdownMenu = document.getElementById('add-dropdown-menu');
+    const menuAddFile = document.getElementById('menu-add-file');
+    const menuAddFolder = document.getElementById('menu-add-folder');
+
+    btnBrowseFile.onclick = () => fileInput.click();
+    btnBrowseFolder.onclick = () => folderInput.click();
+    menuAddFile.onclick = () => { addDropdownMenu.style.display = 'none'; fileInput.click(); };
+    menuAddFolder.onclick = () => { addDropdownMenu.style.display = 'none'; folderInput.click(); };
+
+    btnAddMore.onclick = (e) => {
+      e.stopPropagation();
+      addDropdownMenu.style.display = (addDropdownMenu.style.display === 'flex') ? 'none' : 'flex';
+    };
+
+    document.addEventListener('click', () => {
+      addDropdownMenu.style.display = 'none';
+    });
+
+    fileInput.onchange = (e) => handleFilesAdded(e.target.files);
+    folderInput.onchange = (e) => handleFilesAdded(e.target.files);
+
+    selectFileContainer.ondragover = (e) => { e.preventDefault(); selectFileContainer.classList.add('dragover'); };
+    selectFileContainer.ondragleave = () => selectFileContainer.classList.remove('dragover');
+    selectFileContainer.ondrop = (e) => {
+      e.preventDefault();
+      selectFileContainer.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleFilesAdded(e.dataTransfer.files);
+    };
+
+    btnClearAll.onclick = () => {
+      selectedFiles = [];
+      updateViewMode();
+    };
+
+    function handleFilesAdded(fileList) {
+      for (let i = 0; i < fileList.length; i++) {
+        selectedFiles.push(fileList[i]);
+      }
+      updateViewMode();
+    }
+
+    function removeFileAt(index) {
+      selectedFiles.splice(index, 1);
+      updateViewMode();
+    }
+
+    function updateViewMode() {
+      if (selectedFiles.length === 0) {
+        selectFileContainer.style.display = 'flex';
+        activeTransferView.style.display = 'none';
+        fileInput.value = '';
+        folderInput.value = '';
+      } else {
+        selectFileContainer.style.display = 'none';
+        activeTransferView.style.display = 'flex';
+        renderSelectedFilesGrid();
+      }
+    }
+
+    function getFileTypeCategory(file) {
+      const ext = file.name.split('.').pop().toLowerCase();
+      if (file.type.startsWith('image/') || ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'].includes(ext)) {
+        return 'image';
+      }
+      if (file.type.startsWith('video/') || ['mp4', 'mkv', 'webm', 'mov', 'avi'].includes(ext)) {
+        return 'video';
+      }
+      return 'doc';
+    }
+
+    function renderSelectedFilesGrid() {
+      selectedFileGrid.innerHTML = '';
+      selectedFilesCount.textContent = `${selectedFiles.length} tệp`;
+
+      selectedFiles.forEach((file, index) => {
+        const card = document.createElement('div');
+        card.className = 'file-preview-card liquid-glass';
+
+        const category = getFileTypeCategory(file);
+
+        if (category === 'image') {
+          const img = document.createElement('img');
+          img.src = URL.createObjectURL(file);
+          card.appendChild(img);
+        } else if (category === 'video') {
+          const icon = document.createElement('span');
+          icon.className = 'material-symbols-rounded';
+          icon.textContent = 'video_file';
+          card.appendChild(icon);
+        } else {
+          const icon = document.createElement('span');
+          icon.className = 'material-symbols-rounded';
+          icon.textContent = 'docs';
+          card.appendChild(icon);
         }
 
-        function setActiveNav(nav, iconType, iconName) {
-            nav.indicator.classList.remove('bg-transparent', 'text-gray-400');
-            nav.indicator.classList.add('bg-md-sys-container', 'text-green-900');
-            nav.icon.className = `${iconType} ${iconName} text-2xl`;
-            nav.text.classList.remove('text-gray-400', 'font-medium');
-            nav.text.classList.add('text-green-900', 'font-semibold');
+        const overlay = document.createElement('div');
+        overlay.className = 'file-delete-overlay liquid-glass';
+        overlay.innerHTML = `<span class="material-symbols-rounded">delete</span>`;
+        overlay.onclick = (e) => {
+          e.stopPropagation();
+          removeFileAt(index);
+        };
+
+        card.appendChild(overlay);
+        selectedFileGrid.appendChild(card);
+      });
+    }
+
+    /* =========================================================================
+       5. PEERJS & TỰ ĐỘNG DISCOVERY THIẾT BỊ QUA MQTT
+       ========================================================================= */
+    const myUniqueId = 'airdrop-' + Math.random().toString(36).substring(2, 9);
+    const peer = new Peer(myUniqueId);
+
+    const nearbyDevices = new Map();
+    const senderTransferStates = new Map();
+    const nearbyGrid = document.getElementById('nearby-devices-grid');
+
+    const mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt');
+    const DISCOVERY_TOPIC = 'airdrop-web-discovery-room';
+
+    mqttClient.on('connect', () => {
+      mqttClient.subscribe(DISCOVERY_TOPIC);
+      broadcastPresence();
+      setInterval(broadcastPresence, 3500);
+    });
+
+    function broadcastPresence() {
+      const payload = {
+        id: myUniqueId,
+        name: currentDeviceName,
+        os: detectedInfo.os,
+        type: detectedInfo.type,
+        icon: detectedInfo.icon,
+        time: Date.now()
+      };
+      mqttClient.publish(DISCOVERY_TOPIC, JSON.stringify(payload));
+    }
+
+    mqttClient.on('message', (topic, message) => {
+      try {
+        const data = JSON.parse(message.toString());
+        if (data.id === myUniqueId) return;
+
+        nearbyDevices.set(data.id, data);
+        renderNearbyDevices();
+      } catch (err) {}
+    });
+
+    setInterval(() => {
+      const now = Date.now();
+      let changed = false;
+      for (const [id, dev] of nearbyDevices.entries()) {
+        if (now - dev.time > 8000) {
+          nearbyDevices.delete(id);
+          changed = true;
+        }
+      }
+      if (changed) renderNearbyDevices();
+    }, 4000);
+
+    function renderNearbyDevices() {
+      nearbyGrid.innerHTML = '';
+      if (nearbyDevices.size === 0) {
+        nearbyGrid.innerHTML = `
+          <div style="grid-column: 1/-1; display:flex; flex-direction:column; align-items:center; justify-content:center; opacity:0.6; padding: 20px;">
+            <span class="material-symbols-rounded" style="font-size: 40px; margin-bottom: 8px;">radar</span>
+            <p style="font-size: 13px;">Đang tìm thiết bị cùng mở web...</p>
+          </div>
+        `;
+        return;
+      }
+
+      nearbyDevices.forEach(device => {
+        const item = document.createElement('div');
+        item.className = 'device-item-card liquid-glass';
+        item.onclick = () => initiateSendFilesTo(device);
+
+        const state = senderTransferStates.get(device.id) || { status: 'idle', progress: 0 };
+        const isTransferring = state.status === 'transferring';
+        const isSuccess = state.status === 'success';
+
+        const percent = state.progress || 0;
+        const strokeOffset = 201 - (201 * percent) / 100;
+
+        let subText = `${device.os} - ${device.type}`;
+        if (isTransferring && state.totalBytes) {
+          subText = `${formatBytes(state.sentBytes || 0)} / ${formatBytes(state.totalBytes)}`;
+        } else if (isSuccess) {
+          subText = 'Đã gửi thành công';
         }
 
-        function setInactiveNav(nav, iconType, iconName) {
-            nav.indicator.classList.remove('bg-md-sys-container', 'text-green-900');
-            nav.indicator.classList.add('bg-transparent', 'text-gray-400');
-            nav.icon.className = `${iconType} ${iconName} text-2xl`;
-            nav.text.classList.remove('text-green-900', 'font-semibold');
-            nav.text.classList.add('text-gray-400', 'font-medium');
+        item.innerHTML = `
+          <div class="device-avatar-wrap liquid-glass" id="device-avatar-wrap-${device.id}">
+            <svg class="progress-svg" id="device-svg-${device.id}" viewBox="0 0 72 72" style="display: ${isTransferring ? 'block' : 'none'};">
+              <circle class="circle-bg" cx="36" cy="36" r="32" />
+              <circle class="circle-bar" id="device-bar-${device.id}" cx="36" cy="36" r="32" style="stroke-dashoffset: ${strokeOffset};" />
+            </svg>
+            <div class="device-circle-wrapper ${isSuccess ? 'success' : ''}" id="device-circle-${device.id}">
+              <span class="material-symbols-rounded" id="device-icon-${device.id}">${isSuccess ? 'check' : device.icon}</span>
+            </div>
+            <span class="progress-percent-badge" id="device-badge-${device.id}" style="display: ${isTransferring ? 'block' : 'none'};">${percent}%</span>
+          </div>
+          <div class="device-name-text">${device.name}</div>
+          <div class="device-sub-text ${isTransferring ? 'transferring' : ''}" id="device-sub-${device.id}">
+            ${subText}
+          </div>
+        `;
+
+        nearbyGrid.appendChild(item);
+      });
+    }
+
+    function setSenderTransferProgress(deviceId, percent, sentBytes, totalBytes) {
+      senderTransferStates.set(deviceId, { 
+        status: 'transferring', 
+        progress: percent,
+        sentBytes: sentBytes,
+        totalBytes: totalBytes
+      });
+
+      const svg = document.getElementById(`device-svg-${deviceId}`);
+      const bar = document.getElementById(`device-bar-${deviceId}`);
+      const badge = document.getElementById(`device-badge-${deviceId}`);
+      const sub = document.getElementById(`device-sub-${deviceId}`);
+
+      if (svg) svg.style.display = 'block';
+      if (badge) {
+        badge.style.display = 'block';
+        badge.textContent = `${percent}%`;
+      }
+      if (bar) {
+        bar.style.strokeDashoffset = 201 - (201 * percent) / 100;
+      }
+      if (sub && sentBytes !== undefined && totalBytes !== undefined) {
+        sub.classList.add('transferring');
+        sub.textContent = `${formatBytes(sentBytes)} / ${formatBytes(totalBytes)}`;
+      }
+    }
+
+    function setSenderTransferSuccess(deviceId) {
+      senderTransferStates.set(deviceId, { status: 'success', progress: 100 });
+      const svg = document.getElementById(`device-svg-${deviceId}`);
+      const badge = document.getElementById(`device-badge-${deviceId}`);
+      const circle = document.getElementById(`device-circle-${deviceId}`);
+      const icon = document.getElementById(`device-icon-${deviceId}`);
+      const sub = document.getElementById(`device-sub-${deviceId}`);
+
+      if (svg) svg.style.display = 'none';
+      if (badge) badge.style.display = 'none';
+      if (circle) circle.classList.add('success');
+      if (icon) icon.textContent = 'check';
+      if (sub) {
+        sub.classList.remove('transferring');
+        sub.textContent = 'Đã gửi thành công';
+      }
+
+      setTimeout(() => {
+        senderTransferStates.delete(deviceId);
+        renderNearbyDevices();
+      }, 4000);
+    }
+
+    /* =========================================================================
+       6. LOGIC GỬI FILE QUA WEBRTC DATACHANNEL (BÊN GỬI A)
+       ========================================================================= */
+    let currentConnection = null;
+
+    function initiateSendFilesTo(targetDevice) {
+      if (selectedFiles.length === 0) {
+        alert('Vui lòng chọn tệp trước khi gửi!');
+        return;
+      }
+
+      const randomPIN = Math.floor(1000 + Math.random() * 9000);
+      const conn = peer.connect(targetDevice.id);
+      currentConnection = conn;
+
+      conn.on('open', async () => {
+        const metaFiles = [];
+        for (const file of selectedFiles) {
+          let previewData = null;
+          if (file.type.startsWith('image/')) {
+            previewData = await readFileAsDataURL(file);
+          }
+          metaFiles.push({
+            name: file.name,
+            size: file.size,
+            type: file.type,
+            category: getFileTypeCategory(file),
+            preview: previewData
+          });
         }
 
-        // --- CORE LOGIC ---
-        const MQTT_BROKER = 'wss://broker.emqx.io:8084/mqtt';
-        const MQTT_TOPIC_DISCOVERY = 'sharedrop/vn/expressive/v3';
-        
-        let myId = null;
-        let myName = '';
-        let myAvatarIcon = '';
-        let peer = null;
-        let mqttClient = null;
-        let discoveredPeers = {}; 
-        let incomingTransfer = null; 
-        let radarSelectedPeerId = null;
-        let directShareFile = null;
-        let lastReceivedBlobUrl = null; // Store for "Download Again"
-
-        const animals = ['Mèo', 'Cún', 'Gấu', 'Hổ', 'Cáo', 'Sóc', 'Thỏ', 'Vịt', 'Cú', 'Ong'];
-        const adjectives = ['Vui Vẻ', 'Nhanh Nhẹn', 'Thông Thái', 'Dũng Cảm', 'Lạnh Lùng', 'Đáng Yêu'];
-        const emojis = ['🐱', '🐶', '🐻', '🐯', '🦊', '🐿️', '🐰', '🦆', '🦉', '🐝'];
-        
-        function generateIdentity() {
-            const idx = Math.floor(Math.random() * animals.length);
-            const adjIdx = Math.floor(Math.random() * adjectives.length);
-            myName = `${animals[idx]} ${adjectives[adjIdx]}`;
-            myAvatarIcon = emojis[idx];
-            document.getElementById('myName').innerText = myName;
-            document.getElementById('myAvatar').innerText = myAvatarIcon;
-        }
-
-        window.addEventListener('load', () => {
-            generateIdentity();
-            initPeerJS();
-            setupDirectShareUI();
+        conn.send({
+          action: 'OFFER_FILES',
+          sender: {
+            name: currentDeviceName,
+            os: detectedInfo.os,
+            type: detectedInfo.type,
+            icon: detectedInfo.icon
+          },
+          pin: randomPIN,
+          files: metaFiles
         });
+      });
 
-        // --- HELPER: THUMBNAIL GENERATOR ---
-        function generateThumbnail(file) {
-            return new Promise((resolve) => {
-                if (!file.type.startsWith('image/')) {
-                    resolve(null);
-                    return;
-                }
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    const img = new Image();
-                    img.onload = () => {
-                        const canvas = document.createElement('canvas');
-                        const MAX_SIZE = 300; // Small thumbnail
-                        let width = img.width;
-                        let height = img.height;
+      conn.on('data', async (data) => {
+        if (data.action === 'ACCEPTED') {
+          let totalBytes = 0;
+          selectedFiles.forEach(f => totalBytes += f.size);
+          let sentBytes = 0;
 
-                        if (width > height) {
-                            if (width > MAX_SIZE) {
-                                height *= MAX_SIZE / width;
-                                width = MAX_SIZE;
-                            }
-                        } else {
-                            if (height > MAX_SIZE) {
-                                width *= MAX_SIZE / height;
-                                height = MAX_SIZE;
-                            }
-                        }
-                        canvas.width = width;
-                        canvas.height = height;
-                        const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, width, height);
-                        resolve(canvas.toDataURL('image/jpeg', 0.7));
-                    };
-                    img.src = e.target.result;
-                };
-                reader.readAsDataURL(file);
-            });
-        }
+          setSenderTransferProgress(targetDevice.id, 0, 0, totalBytes);
 
-        function initPeerJS() {
-            peer = new Peer({ debug: 1 });
-            peer.on('open', (id) => {
-                myId = id;
-                console.log('My Peer ID:', id);
-                showToast('Đã kết nối P2P Network');
-                initMQTT();
-                checkUrlForDirectConnection();
-            });
-            peer.on('connection', (conn) => {
-                handleConnection(conn);
-            });
-            peer.on('error', (err) => {
-                console.error(err);
-                showToast('Lỗi PeerJS: ' + err.type);
-            });
-        }
+          for (let fIdx = 0; fIdx < selectedFiles.length; fIdx++) {
+            const file = selectedFiles[fIdx];
+            const buffer = await file.arrayBuffer();
+            const CHUNK_SIZE = 32 * 1024;
+            const totalChunks = Math.ceil(buffer.byteLength / CHUNK_SIZE);
 
-        function initMQTT() {
-            mqttClient = mqtt.connect(MQTT_BROKER);
-            mqttClient.on('connect', () => {
-                console.log('MQTT Connected');
-                mqttClient.subscribe(MQTT_TOPIC_DISCOVERY);
-                broadcastPresence();
-                setInterval(broadcastPresence, 3000);
-            });
-            mqttClient.on('message', (topic, message) => {
-                if (topic === MQTT_TOPIC_DISCOVERY) {
-                    try {
-                        const data = JSON.parse(message.toString());
-                        if (data.id !== myId) {
-                            discoveredPeers[data.id] = { ...data, lastSeen: Date.now() };
-                            updatePeerGrid();
-                        }
-                    } catch (e) { console.error(e); }
-                }
-            });
-        }
+            conn.send({ action: 'FILE_START', fileIndex: fIdx, fileName: file.name, fileSize: file.size, fileType: file.type, totalChunks });
 
-        function broadcastPresence() {
-            if (!myId || !mqttClient) return;
-            const payload = JSON.stringify({
-                type: 'presence',
-                id: myId,
-                name: myName,
-                avatar: myAvatarIcon
-            });
-            mqttClient.publish(MQTT_TOPIC_DISCOVERY, payload);
-        }
+            for (let c = 0; c < totalChunks; c++) {
+              const start = c * CHUNK_SIZE;
+              const chunk = buffer.slice(start, start + CHUNK_SIZE);
+              conn.send({ action: 'CHUNK', chunkIndex: c, data: chunk });
 
-        function updatePeerGrid() {
-            const now = Date.now();
-            let activeCount = 0;
-            const grid = document.getElementById('peerGrid');
+              sentBytes += chunk.byteLength;
+              const percent = Math.min(100, Math.round((sentBytes / totalBytes) * 100));
+              setSenderTransferProgress(targetDevice.id, percent, sentBytes, totalBytes);
 
-            Object.keys(discoveredPeers).forEach(id => {
-                if (now - discoveredPeers[id].lastSeen > 6000) {
-                    delete discoveredPeers[id];
-                    const el = document.getElementById(`peer-${id}`);
-                    if (el) el.remove();
-                } else {
-                    activeCount++;
-                    renderPeerCard(discoveredPeers[id]);
-                }
-            });
-
-            const scanner = document.getElementById('radarScanner');
-            const status = document.getElementById('statusText');
-            
-            if (activeCount > 0) {
-                scanner.classList.add('hidden');
-                status.innerText = `Tìm thấy ${activeCount} thiết bị`;
-            } else {
-                scanner.classList.remove('hidden');
-                status.innerText = "Đang tìm thiết bị...";
+              await new Promise(r => setTimeout(r, 2));
             }
+          }
+
+          conn.send({ action: 'ALL_COMPLETE' });
+          setSenderTransferSuccess(targetDevice.id);
+
+        } else if (data.action === 'REJECTED') {
+          alert('Thiết bị từ chối nhận tệp.');
+          senderTransferStates.delete(targetDevice.id);
+          renderNearbyDevices();
+        }
+      });
+    }
+
+    function readFileAsDataURL(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    /* =========================================================================
+       7. POPUP YÊU CẦU CHIA SẺ TỆP KHI CÓ FILE ĐẾN (BÊN NHẬN B)
+       ========================================================================= */
+    const incomingModal = document.getElementById('incoming-request-modal');
+    const requestDeviceIcon = document.getElementById('request-device-icon');
+    const requestSenderName = document.getElementById('request-sender-name');
+    const requestTransferBytes = document.getElementById('request-transfer-bytes');
+    const requestStatusTitle = document.getElementById('request-status-title');
+    const requestFilePreviewList = document.getElementById('request-file-preview-list');
+    const requestFileMetaText = document.getElementById('request-file-meta-text');
+    const requestPinDisplay = document.getElementById('request-pin-display');
+    const requestActionsFooter = document.getElementById('request-actions-footer');
+    const btnRequestAccept = document.getElementById('btn-request-accept');
+    const btnRequestReject = document.getElementById('btn-request-reject');
+
+    const progressSvg = document.getElementById('progress-circle-svg');
+    const progressCircleBar = document.getElementById('progress-circle-bar');
+    const progressPercentText = document.getElementById('request-percent-text');
+    const requestAvatarBox = document.getElementById('request-avatar-box');
+
+    let incomingFilesMeta = [];
+    let receivedChunks = [];
+    let currentReceivingMeta = null;
+    let totalExpectedBytes = 0;
+    let totalReceivedBytes = 0;
+
+    peer.on('connection', (conn) => {
+      conn.on('data', (data) => {
+        if (data.action === 'OFFER_FILES') {
+          handleIncomingOffer(conn, data);
+        } else if (data.action === 'FILE_START') {
+          currentReceivingMeta = data;
+          receivedChunks = [];
+        } else if (data.action === 'CHUNK') {
+          receivedChunks.push(data.data);
+          totalReceivedBytes += data.data.byteLength;
+          updateTransferProgress();
+        } else if (data.action === 'ALL_COMPLETE') {
+          finalizeReceivedFiles();
+        }
+      });
+    });
+
+    function handleIncomingOffer(conn, payload) {
+      currentConnection = conn;
+      incomingFilesMeta = payload.files;
+
+      requestDeviceIcon.textContent = payload.sender.icon;
+      requestSenderName.textContent = payload.sender.name;
+      requestStatusTitle.textContent = 'Yêu cầu chia sẻ tệp';
+      requestPinDisplay.textContent = `Mã PIN: ${payload.pin}`;
+      
+      progressSvg.style.display = 'none';
+      progressPercentText.style.display = 'none';
+      requestAvatarBox.classList.remove('success');
+      requestAvatarBox.innerHTML = `<span class="material-symbols-rounded" id="request-device-icon">${payload.sender.icon}</span>`;
+      requestActionsFooter.style.display = 'flex';
+      requestTransferBytes.style.display = 'none';
+
+      totalExpectedBytes = 0;
+      totalReceivedBytes = 0;
+      const typesSet = new Set();
+      payload.files.forEach(f => {
+        totalExpectedBytes += f.size;
+        const ext = f.name.split('.').pop();
+        if (ext) typesSet.add(ext.toUpperCase());
+      });
+
+      requestFileMetaText.innerHTML = `
+        <strong>Tên file:</strong> ${payload.files.map(f => f.name).join(', ')}<br>
+        <strong>Tổng dung lượng:</strong> ${formatBytes(totalExpectedBytes)}<br>
+        <strong>Định dạng:</strong> ${Array.from(typesSet).join(', ') || 'Không rõ'}
+      `;
+
+      requestFilePreviewList.innerHTML = '';
+      payload.files.forEach(f => {
+        const card = document.createElement('div');
+        card.className = 'file-preview-card liquid-glass';
+
+        if (f.category === 'image' && f.preview) {
+          const img = document.createElement('img');
+          img.src = f.preview;
+          card.appendChild(img);
+        } else if (f.category === 'video') {
+          const icon = document.createElement('span');
+          icon.className = 'material-symbols-rounded';
+          icon.textContent = 'video_file';
+          card.appendChild(icon);
+        } else {
+          const icon = document.createElement('span');
+          icon.className = 'material-symbols-rounded';
+          icon.textContent = 'docs';
+          card.appendChild(icon);
         }
 
-        function renderPeerCard(peerData) {
-            let card = document.getElementById(`peer-${peerData.id}`);
-            if (!card) {
-                const grid = document.getElementById('peerGrid');
-                card = document.createElement('div');
-                card.id = `peer-${peerData.id}`;
-                card.className = "card-expressive bg-white p-4 flex flex-col items-center justify-center cursor-pointer border border-gray-100 hover:border-green-300 group";
-                card.onclick = () => onRadarPeerClick(peerData.id);
+        const overlay = document.createElement('div');
+        overlay.className = 'file-delete-overlay liquid-glass';
+        overlay.innerHTML = `<span class="material-symbols-rounded">delete</span>`;
+        overlay.onclick = () => card.remove();
+        card.appendChild(overlay);
 
-                card.innerHTML = `
-                    <div class="relative mb-3">
-                        <div class="w-14 h-14 bg-green-50 text-2xl flex items-center justify-center avatar-blob text-green-800">
-                            ${peerData.avatar}
-                        </div>
-                        <div class="absolute -bottom-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
-                    </div>
-                    <h3 class="font-medium text-gray-800 text-sm truncate w-full text-center">${peerData.name}</h3>
-                `;
-                grid.appendChild(card);
-            }
-        }
+        requestFilePreviewList.appendChild(card);
+      });
 
-        function setupDirectShareUI() {
-            const fileInput = document.getElementById('directFileInput');
-            fileInput.addEventListener('change', (e) => {
-                const file = e.target.files[0];
-                if (file) handleDirectFileSelect(file);
-            });
-        }
+      incomingModal.classList.add('open');
 
-        function handleDirectFileSelect(file) {
-            directShareFile = file;
-            
-            document.getElementById('dropZoneContent').classList.add('hidden');
-            document.getElementById('selectedFileView').classList.remove('hidden');
-            document.getElementById('directFileName').innerText = file.name;
-            document.getElementById('directFileSize').innerText = formatBytes(file.size);
-            
-            // Preview in Direct UI
-            const iconDiv = document.getElementById('selectedFileIcon');
-            iconDiv.innerHTML = '<i class="ph-fill ph-spinner animate-spin"></i>'; // Loading state
-            
-            generateThumbnail(file).then(thumb => {
-                if (thumb) {
-                    iconDiv.innerHTML = `<img src="${thumb}" class="w-full h-full object-cover">`;
-                } else {
-                    iconDiv.innerHTML = '<i class="ph-fill ph-file"></i>';
-                }
-            });
+      btnRequestAccept.onclick = () => {
+        conn.send({ action: 'ACCEPTED' });
+        requestStatusTitle.textContent = 'Đang chuyển';
+        requestActionsFooter.style.display = 'none';
+        progressSvg.style.display = 'block';
+        progressPercentText.style.display = 'block';
+        requestTransferBytes.style.display = 'block';
+        requestTransferBytes.textContent = `0 B / ${formatBytes(totalExpectedBytes)}`;
+      };
 
-            const btn = document.getElementById('btnGenerateQR');
-            btn.disabled = false;
-            btn.dataset.active = "true";
-        }
+      btnRequestReject.onclick = () => {
+        conn.send({ action: 'REJECTED' });
+        incomingModal.classList.remove('open');
+      };
+    }
 
-        function generateQRCode() {
-            if (!directShareFile || !myId) return;
-            const baseUrl = window.location.href.split('?')[0];
-            const directLink = `${baseUrl}?connectTo=${myId}&senderName=${encodeURIComponent(myName)}`;
-            
-            const qrContainer = document.getElementById('qrContainer');
-            const qrcodeDiv = document.getElementById('qrcode');
-            qrcodeDiv.innerHTML = ''; 
+    function updateTransferProgress() {
+      if (totalExpectedBytes === 0) return;
+      const percent = Math.min(100, Math.round((totalReceivedBytes / totalExpectedBytes) * 100));
+      progressPercentText.textContent = `${percent}%`;
 
-            new QRCode(qrcodeDiv, {
-                text: directLink,
-                width: 180,
-                height: 180,
-                colorDark : "#146c2e",
-                colorLight : "#ffffff",
-                correctLevel : QRCode.CorrectLevel.H
-            });
+      const offset = 176 - (176 * percent) / 100;
+      progressCircleBar.style.strokeDashoffset = offset;
 
-            qrContainer.classList.remove('hidden');
-            document.getElementById('btnGenerateQR').classList.add('hidden');
-            document.getElementById('dropZone').classList.add('hidden');
-            showToast('Đã tạo mã QR.');
-        }
+      if (requestTransferBytes) {
+        requestTransferBytes.style.display = 'block';
+        requestTransferBytes.textContent = `${formatBytes(totalReceivedBytes)} / ${formatBytes(totalExpectedBytes)}`;
+      }
+    }
 
-        function resetDirectShare() {
-            directShareFile = null;
-            document.getElementById('directFileInput').value = '';
-            document.getElementById('qrContainer').classList.add('hidden');
-            document.getElementById('dropZone').classList.remove('hidden');
-            document.getElementById('dropZoneContent').classList.remove('hidden');
-            document.getElementById('selectedFileView').classList.add('hidden');
-            const btn = document.getElementById('btnGenerateQR');
-            btn.classList.remove('hidden');
-            btn.disabled = true;
-            btn.dataset.active = "false";
-        }
+    function finalizeReceivedFiles() {
+      requestStatusTitle.textContent = 'Chuyển thành công';
+      progressSvg.style.display = 'none';
+      progressPercentText.style.display = 'none';
+      
+      requestAvatarBox.classList.add('success');
+      requestAvatarBox.innerHTML = `<span class="material-symbols-rounded">check</span>`;
 
-        function checkUrlForDirectConnection() {
-            const params = new URLSearchParams(window.location.search);
-            const targetId = params.get('connectTo');
-            const senderNameArg = params.get('senderName');
+      if (requestTransferBytes) {
+        requestTransferBytes.textContent = `Đã nhận xong ${formatBytes(totalExpectedBytes)}`;
+      }
 
-            if (targetId && targetId !== myId) {
-                if (window.innerWidth < 1024) switchTab('direct');
-                showToast(`Đang kết nối tới ${senderNameArg || 'Sender'}...`);
-                
-                const conn = peer.connect(targetId, {
-                    metadata: { type: 'qr-init', name: myName }
-                });
+      if (receivedChunks.length && currentReceivingMeta) {
+        const blob = new Blob(receivedChunks, { type: currentReceivingMeta.fileType || 'application/octet-stream' });
+        const downloadUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = currentReceivingMeta.fileName || 'airdrop_file';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
 
-                conn.on('open', () => {
-                    showToast('Đã kết nối! Chờ gửi file...');
-                    conn.send({ type: 'qr-hello', name: myName });
-                });
-                
-                handleConnection(conn);
-                window.history.replaceState({}, document.title, window.location.pathname);
-            }
-        }
-
-        function handleConnection(conn) {
-            conn.on('open', () => {
-                if (conn.metadata && conn.metadata.type === 'qr-init') {
-                    if (directShareFile) sendOffer(conn, directShareFile);
-                }
-            });
-
-            conn.on('data', (data) => {
-                if (data.type === 'qr-hello') {
-                     if (directShareFile) sendOffer(conn, directShareFile);
-                }
-                
-                if (data.type === 'file-offer') {
-                    incomingTransfer = { conn, metadata: data };
-                    const displayName = discoveredPeers[conn.peer]?.name || "Thiết bị gửi";
-                    document.getElementById('senderName').innerText = displayName;
-                    showIncomingModal(data);
-                }
-
-                if (data.type === 'file-data') {
-                    // Update progress visually on Overlay
-                    updateTransferProgress(90); // Fake progress for small files, large file logic needed for real progress
-                    setTimeout(() => {
-                        handleReceivedFile(data.file, incomingTransfer.metadata);
-                    }, 500);
-                }
-
-                if (data.type === 'file-accepted') {
-                    const fileToSend = directShareFile || document.getElementById('radarFileInput').files[0];
-                    if (fileToSend) startSendingData(conn, fileToSend);
-                }
-                
-                if (data.type === 'file-declined') {
-                    showToast('Bị từ chối');
-                    conn.close();
-                }
-            });
-        }
-
-        function onRadarPeerClick(targetId) {
-            radarSelectedPeerId = targetId;
-            document.getElementById('radarFileInput').click();
-        }
-        
-        document.getElementById('radarFileInput').addEventListener('change', (e) => {
-            const file = e.target.files[0];
-            if (file && radarSelectedPeerId) {
-                const conn = peer.connect(radarSelectedPeerId);
-                conn.on('open', () => {
-                    sendOffer(conn, file);
-                });
-                handleConnection(conn);
-            }
-            e.target.value = '';
-        });
-
-        // --- UPDATED SEND LOGIC (Includes Thumbnail) ---
-        async function sendOffer(conn, file) {
-            // Generate Thumbnail first
-            const thumb = await generateThumbnail(file);
-            
-            conn.send({
-                type: 'file-offer',
-                name: file.name,
-                size: file.size,
-                mime: file.type,
-                thumbnail: thumb // Add thumbnail to metadata
-            });
-            showToast("Đang chờ chấp nhận...");
-        }
-
-        function startSendingData(conn, file) {
-            // Trigger Sender Animation "Flying Up"
-            triggerSenderAnimation(file);
-
-            conn.send({
-                type: 'file-data',
-                file: file 
-            });
-        }
-
-        function triggerSenderAnimation(file) {
-            const overlay = document.getElementById('senderOverlay');
-            const flyingObj = document.getElementById('senderFlyingObject');
-            const previewImg = document.getElementById('senderPreviewImg');
-
-            // Set preview if image
-            generateThumbnail(file).then(thumb => {
-                if (thumb) {
-                    previewImg.src = thumb;
-                    previewImg.style.display = 'block';
-                } else {
-                    previewImg.style.display = 'none'; // Or show icon
-                    flyingObj.innerHTML = '<div class="w-full h-full bg-green-600 flex items-center justify-center text-white"><i class="ph ph-file text-6xl"></i></div>';
-                }
-
-                overlay.classList.remove('hidden');
-                flyingObj.classList.add('animate-fly-up');
-
-                setTimeout(() => {
-                    overlay.classList.add('hidden');
-                    flyingObj.classList.remove('animate-fly-up');
-                    flyingObj.innerHTML = '<img id="senderPreviewImg" class="w-full h-full object-cover" src="">'; // Reset
-                }, 1000);
-            });
-        }
-
-        // --- UPDATED RECEIVE UI ---
-        function showIncomingModal(metadata) {
-            const modal = document.getElementById('incomingModal');
-            document.getElementById('fileName').innerText = metadata.name;
-            document.getElementById('fileSize').innerText = formatBytes(metadata.size);
-            
-            // Show thumb in confirmation modal if available
-            const iconDiv = document.getElementById('modalFileIcon');
-            const miniPreview = document.getElementById('modalMiniPreview');
-            
-            if (metadata.thumbnail) {
-                iconDiv.innerHTML = `<img src="${metadata.thumbnail}" class="w-full h-full object-cover">`;
-                miniPreview.classList.remove('hidden');
-                miniPreview.querySelector('img').src = metadata.thumbnail;
-            } else {
-                iconDiv.innerHTML = '<i class="ph ph-file-arrow-down"></i>';
-                miniPreview.classList.add('hidden');
-            }
-
-            modal.classList.remove('hidden');
-            setTimeout(() => modal.classList.remove('opacity-0'), 10);
-            document.getElementById('incomingModalContent').classList.remove('scale-95');
-        }
-
-        function acceptFile() {
-            // Hide Confirmation Modal
-            const modal = document.getElementById('incomingModal');
-            modal.classList.add('hidden');
-            
-            // Show Transfer Overlay
-            openTransferOverlay(incomingTransfer.metadata);
-
-            // Send signal
-            if (incomingTransfer) {
-                incomingTransfer.conn.send({ type: 'file-accepted' });
-            }
-        }
-
-        function declineFile() {
-            document.getElementById('incomingModal').classList.add('hidden');
-            if (incomingTransfer) {
-                incomingTransfer.conn.send({ type: 'file-declined' });
-                incomingTransfer.conn.close();
-            }
-        }
-
-        // --- NEW: TRANSFER OVERLAY LOGIC ---
-        function openTransferOverlay(metadata) {
-            const overlay = document.getElementById('transferOverlay');
-            const img = document.getElementById('transferPreviewImg');
-            const iconGeneric = document.getElementById('transferFileIconGeneric');
-            const container = document.getElementById('transferPreviewContainer');
-
-            document.getElementById('transferFileName').innerText = metadata.name;
-            updateTransferProgress(0);
-            
-            // Reset Action Buttons
-            document.getElementById('transferActions').classList.add('hidden');
-
-            if (metadata.thumbnail) {
-                img.src = metadata.thumbnail;
-                img.classList.remove('hidden');
-                iconGeneric.classList.add('hidden');
-            } else {
-                img.classList.add('hidden');
-                iconGeneric.classList.remove('hidden');
-            }
-
-            // Animate Drop In
-            overlay.classList.remove('hidden');
-            container.classList.remove('animate-drop-in'); // reset
-            void container.offsetWidth; // force reflow
-            container.classList.add('animate-drop-in');
-        }
-
-        function updateTransferProgress(percent) {
-            document.getElementById('transferPercent').innerText = `${percent}%`;
-            document.getElementById('transferProgressBar').style.width = `${percent}%`;
-        }
-
-        function handleReceivedFile(fileBlob, metadata) {
-            const blob = new Blob([fileBlob], { type: metadata.mime });
-            lastReceivedBlobUrl = URL.createObjectURL(blob);
-            
-            // 100% Progress
-            updateTransferProgress(100);
-
-            // Replace thumbnail with high-res if image
-            if (metadata.mime.startsWith('image/')) {
-                const img = document.getElementById('transferPreviewImg');
-                img.src = lastReceivedBlobUrl; // Show full quality
-                img.classList.remove('hidden');
-                document.getElementById('transferFileIconGeneric').classList.add('hidden');
-            }
-
-            // Show Actions & Auto Download
-            document.getElementById('transferActions').classList.remove('hidden');
-            
-            // Auto Download
-            triggerDownload(lastReceivedBlobUrl, metadata.name);
-
-            incomingTransfer.conn.close();
-        }
-
-        function triggerDownload(url, name) {
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = name;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-        }
-
-        function downloadAgain() {
-            if (lastReceivedBlobUrl && incomingTransfer) {
-                triggerDownload(lastReceivedBlobUrl, incomingTransfer.metadata.name);
-            }
-        }
-
-        function closeTransferOverlay() {
-            document.getElementById('transferOverlay').classList.add('hidden');
-        }
-
-        // --- UTILS ---
-        function formatBytes(bytes, decimals = 2) {
-            if (!+bytes) return '0 Bytes';
-            const k = 1024;
-            const dm = decimals < 0 ? 0 : decimals;
-            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-            const i = Math.floor(Math.log(bytes) / Math.log(k));
-            return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
-        }
-
-        function showToast(msg) {
-            const toast = document.getElementById('toast');
-            document.getElementById('toastMsg').innerText = msg;
-            toast.classList.remove('opacity-0');
-            toast.style.transform = "translate(-50%, 0)";
-            setTimeout(() => {
-                toast.classList.add('opacity-0');
-                toast.style.transform = "translate(-50%, 20px)";
-            }, 3000);
-        }
-    </script>
+      setTimeout(() => {
+        incomingModal.classList.remove('open');
+      }, 3000);
+    }
+  </script>
 </body>
 </html>
